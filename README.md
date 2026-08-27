@@ -1189,7 +1189,7 @@ log/
 ## 1. Clone the Repository
 
 ```bash
-git clone https://github.com/swarghane/Autonomous_Mobile_Robot.git
+git clone https://github.com/sourabhwarghane/Autonomous_Mobile_Robot.git
 
 cd Autonomous_Mobile_Robot
 ```
