@@ -45,9 +45,9 @@ class LLMNode(Node):
             timeout=10.0
         )
 
-        self.declare_parameter('chat_model', 'meta/llama-3.1-8b-instruct')
+        self.declare_parameter('chat_model', 'nvidia/nemotron-3.5-bolt-e4b')
         self.chat_model = self.get_parameter('chat_model').value
-        self.declare_parameter('vision_model', 'meta/llama-3.2-11b-vision-instruct')
+        self.declare_parameter('vision_model', 'nvidia/nemotron-3-nano-omni-30b-a3b-reasoning')
         self.vision_model = self.get_parameter('vision_model').value
         self.declare_parameter('vision_max_dimension', 640)
         self.vision_max_dimension = self.get_parameter('vision_max_dimension').value
@@ -266,14 +266,24 @@ class LLMNode(Node):
                         }
                     ]
                 }],
-                max_tokens=50,
-                temperature=0.4
+                max_tokens=256,
+                temperature=0.2,
+                timeout=30.0,
+                extra_body={
+                    "chat_template_kwargs": {
+                        "enable_thinking": False
+                    }
+                }
             )
             t4 = time.time()
             self.get_logger().info(f'[TIMING][vision] API call: {t4-t3:.2f}s | TOTAL: {t4-t0:.2f}s')
 
             text = response.choices[0].message.content
-            if not text:
+            if not text or not text.strip():
+                self.get_logger().warn(
+                    f'[LLM][Vision] Empty response — '
+                    f'finish_reason: {response.choices[0].finish_reason}'
+                )
                 self._publish_response("I couldn't make out a clear description.")
                 return
             text = text.strip().replace('*', '').replace('_', '').replace('#', '')

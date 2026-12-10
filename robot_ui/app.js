@@ -197,53 +197,87 @@ window.onresize = fitCanvasToVideo;
 const trackingListener = new ROSLIB.Topic({
     ros : ros,
     name : '/tracked_detections',
-    messageType : 'vision_msgs/msg/Detection2DArray' // Standard ROS2 package type
+    messageType : 'vision_msgs/msg/Detection2DArray'
 });
 
 trackingListener.subscribe((message) => {
-    // 1. Clear previous target lines every single frame
+
+    // Clear previous tracking boxes
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // 2. Halt rendering pipeline if UI panel is switched to face mode
-    if (document.getElementById('vision-container').classList.contains('hidden')) return;
+    // Do not render when Face mode is active
+    if (
+        document
+            .getElementById('vision-container')
+            .classList.contains('hidden')
+    ) {
+        return;
+    }
 
-    // 3. Loop through your SORT tracks array
     message.detections.forEach(det => {
-        // NOTE: Adjust 640 and 480 below to match the native resolution of your /detections node input frame
+
+        // Native detector frame resolution
         const nativeWidth = 640;
         const nativeHeight = 480;
 
         const scaleX = canvas.width / nativeWidth;
         const scaleY = canvas.height / nativeHeight;
 
-        // Parse absolute coordinates out of standard Vision Message structures
+        // Bounding box
         const cx = det.bbox.center.position.x * scaleX;
         const cy = det.bbox.center.position.y * scaleY;
         const w = det.bbox.size_x * scaleX;
         const h = det.bbox.size_y * scaleY;
 
-        // Extract parameters
         const x = cx - (w / 2);
         const y = cy - (h / 2);
-        const trackId = det.id; // Your string converted tracking id
-        const className = det.results[0] ? det.results[0].hypothesis.class_id : "unknown";
 
-        // 4. Render Neon Tracking Bounding Box
-        ctx.strokeStyle = '#00ffcc'; // Matched cyan glow profile
+        // Tracking information
+        const trackId = det.id;
+
+        const className = det.results[0]
+            ? det.results[0].hypothesis.class_id
+            : "unknown";
+
+        // YOLO confidence score preserved by tracker
+        const confidence = det.results[0]
+            ? det.results[0].hypothesis.score
+            : 0;
+
+        const confidencePercent = Math.round(confidence * 100);
+
+        // Draw bounding box
+        ctx.strokeStyle = '#00ffcc';
         ctx.lineWidth = 3;
         ctx.strokeRect(x, y, w, h);
 
-        // 5. Draw Tracking Tag background pill
-        ctx.fillStyle = '#00ffcc';
+        // Label
         ctx.font = 'bold 14px sans-serif';
-        const labelText = `ID: ${trackId} | ${className}`;
+
+        const labelText =
+            `ID: ${trackId} | ${className} | ${confidencePercent}%`;
+
         const textWidth = ctx.measureText(labelText).width;
 
-        ctx.fillRect(x - 1, y - 22, textWidth + 10, 22);
+        // Prevent label from disappearing above canvas
+        const labelY = Math.max(y - 22, 0);
 
-        // Print text context label string inside the frame container
+        // Label background
+        ctx.fillStyle = '#00ffcc';
+        ctx.fillRect(
+            x - 1,
+            labelY,
+            textWidth + 10,
+            22
+        );
+
+        // Label text
         ctx.fillStyle = '#000000';
-        ctx.fillText(labelText, x + 5, y - 6);
+        ctx.fillText(
+            labelText,
+            x + 5,
+            labelY + 16
+        );
     });
 });
 
